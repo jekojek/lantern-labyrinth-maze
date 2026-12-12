@@ -5,21 +5,43 @@
 
 import { findPath } from "./maze-gen.js";
 import {
-  startLevel, stepPlayer, revealAround, burnFlare, finishLevel,
+  startLevel, stepPlayer, revealAround, burnFlare, finishLevel, moveSentries,
 } from "./state.js";
 
 function walkPath(campaign, goal, stopAfter) {
+  // Recompute the route after every step: a portal can teleport the walker,
+  // and a stale path would strand the screenshot state mid-maze.
   const level = campaign.level;
-  const path = findPath(level.walls, level.player, goal) || [];
-  const steps = stopAfter == null ? path : path.slice(0, stopAfter);
-  for (const tile of steps) {
-    const dx = tile.x - level.player.x;
-    const dy = tile.y - level.player.y;
-    if (Math.abs(dx) + Math.abs(dy) !== 1) break;
+  let taken = 0;
+  while (taken < (stopAfter == null ? 600 : stopAfter)) {
+    if (level.player.x === goal.x && level.player.y === goal.y) break;
+    // Route around sentries: stepping on one is a catch, not a shortcut.
+    const blocked = level.walls.map((row) => row.slice());
+    for (const sentry of level.sentries) {
+      if (!(sentry.x === goal.x && sentry.y === goal.y)) {
+        blocked[sentry.y][sentry.x] = true;
+      }
+    }
+    // Portals are optional shortcuts; routing through one ping-pongs.
+    for (const portal of level.portals) {
+      for (const end of [portal.a, portal.b]) {
+        if (!(end.x === goal.x && end.y === goal.y)) blocked[end.y][end.x] = true;
+      }
+    }
+    const path = findPath(blocked, level.player, goal)
+      || findPath(level.walls, level.player, goal) || [];
+    if (!path.length) break;
+    const tile = path[0];
     level.elapsed += 0.55;
-    stepPlayer(campaign, dx, dy, level.elapsed);
+    stepPlayer(campaign, tile.x - level.player.x, tile.y - level.player.y, level.elapsed);
+    moveSentries(campaign, 0.55, level.elapsed);
+    for (const sentry of level.sentries) {
+      sentry.renderX = sentry.x;
+      sentry.renderY = sentry.y;
+    }
     level.player.renderX = level.player.x;
     level.player.renderY = level.player.y;
+    taken += 1;
   }
 }
 
@@ -48,6 +70,18 @@ export function applyShotMode(campaign, shot) {
   if (shot === "start") {
     startLevel(campaign, 0);
     campaign.phase = "title";
+    return;
+  }
+  if (shot === "early") {
+    // The same depth as the cover, minutes earlier: the map is nearly blank,
+    // so the pair of screenshots proves the map fills as you go.
+    startLevel(campaign, 1);
+    campaign.phase = "playing";
+    const level = campaign.level;
+    walkPath(campaign, level.keys[0], 7);
+    level.elapsed = level.steps * 0.62 + 2;
+    level.message = "First steps — the map is nearly blank";
+    level.messageUntil = level.elapsed + 99;
     return;
   }
   if (shot === "play") {
@@ -95,13 +129,12 @@ export function applyShotMode(campaign, shot) {
       const level = campaign.level;
       for (const brassKey of level.keys) walkPath(campaign, brassKey);
       walkPath(campaign, level.exit);
-      if (index === 4) {
-        for (let y = 0; y < level.height; y++) {
-          for (let x = 0; x < level.width; x++) revealAround(level, x, y, 1);
-        }
-      }
+      const escaped = level.player.x === level.exit.x
+        && level.player.y === level.exit.y
+        && level.keysHeld >= level.keys.length;
+      if (!escaped) break;
       finishLevel(campaign);
     }
-    campaign.phase = "campaign-done";
+    if (campaign.finishedLevels.length < 5) campaign.phase = "playing";
   }
 }

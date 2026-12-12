@@ -107,6 +107,32 @@ export function findPath(walls, start, goal) {
   return null;
 }
 
+// Pathfinding restricted to tiles the player has actually mapped, so
+// click-to-walk never leaks a route through unexplored dark.
+export function findPathThrough(walls, start, goal, allowed) {
+  if (!allowed.has(tileKey(goal.x, goal.y))) return null;
+  const cameFrom = new Map([[tileKey(start.x, start.y), null]]);
+  const queue = [start];
+  for (let head = 0; head < queue.length; head++) {
+    const cell = queue[head];
+    if (cell.x === goal.x && cell.y === goal.y) break;
+    for (const next of openNeighbours(walls, cell.x, cell.y)) {
+      const key = tileKey(next.x, next.y);
+      if (cameFrom.has(key) || !allowed.has(key)) continue;
+      cameFrom.set(key, cell);
+      queue.push(next);
+    }
+  }
+  if (!cameFrom.has(tileKey(goal.x, goal.y))) return null;
+  const path = [];
+  let cursor = goal;
+  while (cursor && !(cursor.x === start.x && cursor.y === start.y)) {
+    path.unshift({ x: cursor.x, y: cursor.y });
+    cursor = cameFrom.get(tileKey(cursor.x, cursor.y));
+  }
+  return path;
+}
+
 export function farthestTile(walls, start, taken) {
   const dist = distanceField(walls, start);
   let best = start;

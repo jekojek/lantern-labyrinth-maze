@@ -42,7 +42,7 @@ body {
   padding: 7px 13px 8px; text-align: center; min-width: 76px;
 }
 .stat span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--dim); }
-.stat strong { font-size: 21px; font-variant-numeric: tabular-nums; }
+.stat strong { font-size: 23px; font-variant-numeric: tabular-nums; }
 .stat.hot strong { color: var(--gold); }
 .stat.warn strong { color: var(--danger); }
 .stat.gold strong { color: var(--gold); }
@@ -120,7 +120,7 @@ kbd {
 .meter-row strong { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
 .meter { height: 11px; border-radius: 99px; background: #0c0f1a; border: 1px solid var(--line); overflow: hidden; }
 #oil-fill { height: 100%; width: 60%; background: linear-gradient(90deg, #e09a1f, var(--gold)); transition: width .2s; }
-#route-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #1f9d63, var(--exit)); transition: width .2s; }
+#route-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #1f9d63, #52e39a); transition: width .2s; }
 .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 .buttons button {
   background: #141830; color: var(--ink); border: 1px solid var(--line); border-radius: 11px;
@@ -130,8 +130,8 @@ kbd {
 .buttons small { color: var(--dim); font-weight: 600; }
 #depth-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 #depth-list li {
-  display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px;
-  color: var(--dim); padding: 6px 9px; border-radius: 9px; background: rgba(10, 13, 23, .55);
+  display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px;
+  color: var(--dim); padding: 4px 9px; border-radius: 9px; background: rgba(10, 13, 23, .55);
 }
 #depth-list li.current { color: var(--ink); outline: 1px solid var(--gold); }
 #depth-list li.done { color: var(--exit); }

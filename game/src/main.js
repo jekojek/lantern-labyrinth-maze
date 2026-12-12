@@ -8,7 +8,7 @@ import {
   finishLevel, levelClock, levelScore, mappedPercent, routePercent,
   formatClock, formatPar, say,
 } from "./state.js";
-import { findPath, isOpen, tileKey } from "./maze-gen.js";
+import { findPathThrough, isOpen, tileKey } from "./maze-gen.js";
 import { createInput, tileFromClick } from "./input.js";
 import { drawBoard } from "./render.js";
 import { drawMinimap } from "./minimap.js";
@@ -45,12 +45,7 @@ const input = createInput({
     refreshHud();
   },
   onRestart() {
-    if (campaign.phase === "playing" || campaign.phase === "paused") {
-      startLevel(campaign, campaign.levelIndex);
-      campaign.phase = "playing";
-      say(campaign.level, "Back to the entrance — clock reset", 0);
-      refreshAll();
-    }
+    restartLevel();
   },
   onPause() {
     if (campaign.phase === "playing") {
@@ -98,10 +93,12 @@ board.addEventListener("click", (event) => {
     refreshHud();
     return;
   }
-  const path = findPath(level.walls, level.player, tile);
+  const path = findPathThrough(level.walls, level.player, tile, level.explored);
   if (path && path.length) {
     level.walkQueue = path;
     say(level, "Walking the mapped route…", level.elapsed);
+  } else if (path === null) {
+    say(level, "No mapped route there yet — explore toward it", level.elapsed);
   }
   refreshHud();
 });
@@ -113,14 +110,21 @@ el("flare-button").addEventListener("click", () => {
   }
   refreshHud();
 });
-el("restart-button").addEventListener("click", () => {
-  if (campaign.phase === "playing" || campaign.phase === "paused") {
-    startLevel(campaign, campaign.levelIndex);
-    campaign.phase = "playing";
-    hideOverlay();
-    refreshAll();
-  }
-});
+el("restart-button").addEventListener("click", restartLevel);
+
+function restartLevel() {
+  if (campaign.phase !== "playing" && campaign.phase !== "paused") return;
+  // The abandoned attempt leaves the totals too, so the run stays honest.
+  const old = campaign.level;
+  campaign.totalSteps -= old.steps;
+  campaign.totalWrong -= old.wrongTurns;
+  campaign.totalGems -= old.gemsHeld;
+  startLevel(campaign, campaign.levelIndex);
+  campaign.phase = "playing";
+  hideOverlay();
+  say(campaign.level, "Back to the entrance — clock reset", 0);
+  refreshAll();
+}
 el("pause-button").addEventListener("click", () => {
   if (campaign.phase === "playing") {
     campaign.phase = "paused";
@@ -141,7 +145,9 @@ function advanceFromOverlay() {
     campaign.phase = "playing";
     hideOverlay();
   } else if (campaign.phase === "level-done") {
-    startLevel(campaign, campaign.levelIndex + 1);
+    const finished = new Set(campaign.finishedLevels.map((row) => row.name));
+    const next = LEVELS.findIndex((spec) => !finished.has(spec.name));
+    startLevel(campaign, next >= 0 ? next : campaign.levelIndex);
     campaign.phase = "playing";
     hideOverlay();
     refreshAll();
@@ -190,8 +196,8 @@ function showOverlay(kind, score) {
     el("overlay-body").textContent =
       "Depth " + (campaign.levelIndex + 1) + " cleared in "
       + formatClock(levelClock(level)) + " (par " + formatPar(level.spec.parSeconds)
-      + "). Next: " + LEVELS[campaign.levelIndex + 1].name + " — "
-      + LEVELS[campaign.levelIndex + 1].lesson;
+      + "). " + campaign.finishedLevels.length + " of " + LEVELS.length
+      + " depths escaped — the lantern burns on.";
     el("overlay-stats").innerHTML =
       statCard("Time", formatClock(levelClock(level)))
       + statCard("Steps", level.steps)
@@ -204,7 +210,7 @@ function showOverlay(kind, score) {
     el("overlay-eyebrow").textContent = "All five depths escaped";
     el("overlay-title").textContent = "Lantern Keeper ✦";
     el("overlay-body").textContent =
-      "Every key found, every exit reached, the whole dark mapped. "
+      "Every key found and every exit reached, depth by depth. "
       + "Your run is timed, counted and chalked below.";
     el("overlay-stats").innerHTML =
       statCard("Total time", formatClock(campaign.totalTime))
@@ -230,6 +236,9 @@ function buildLevelPicker() {
     button.textContent = (index + 1) + ". " + spec.name;
     if (index === campaign.levelIndex) button.className = "current";
     button.addEventListener("click", () => {
+      // Picking a depth starts a fresh run there: totals never carry over.
+      const fresh = createCampaign(campaign.seed);
+      Object.assign(campaign, fresh);
       startLevel(campaign, index);
       campaign.phase = "playing";
       hideOverlay();
@@ -265,7 +274,8 @@ function refreshHud() {
   el("hud-keys").textContent = level.keysHeld + " / " + level.keys.length;
   el("hud-gems").textContent = level.gemsHeld;
   el("hud-score").textContent = campaign.totalScore
-    + (campaign.phase === "playing" ? levelScore(campaign) : 0);
+    + (campaign.phase === "playing" || campaign.phase === "paused"
+      ? levelScore(campaign) : 0);
   el("map-percent").textContent = mappedPercent(level) + "% mapped";
   el("oil-fill").style.width = (level.oil / 5 * 100) + "%";
   el("oil-count").textContent = level.oil;

@@ -145,6 +145,16 @@ function placeTraps(rng, walls, start, exit, keys, count, taken) {
   for (const spot of spots) {
     if (traps.length >= count) break;
     if (traps.some((t) => Math.abs(t.x - spot.x) + Math.abs(t.y - spot.y) < 5)) continue;
+    // A trap must always be avoidable: blocking its tile must still leave
+    // a route from the entrance through every key to the exit.
+    const blocked = walls.map((row) => row.slice());
+    blocked[spot.y][spot.x] = true;
+    const waypoints = [start, ...keys, exit];
+    let avoidable = true;
+    for (let i = 0; i + 1 < waypoints.length; i++) {
+      if (!findPath(blocked, waypoints[i], waypoints[i + 1])) avoidable = false;
+    }
+    if (!avoidable) continue;
     traps.push({ x: spot.x, y: spot.y, sprungAt: -10 });
     taken.add(tileKey(spot.x, spot.y));
   }
@@ -228,15 +238,26 @@ export function stepPlayer(campaign, dx, dy, now) {
   campaign.totalSteps += 1;
   revealAround(level, nx, ny, now < level.flareUntil ? 5 : 2);
   trackRouteProgress(level);
-  return collectAt(campaign, nx, ny, now);
+  const event = collectAt(campaign, nx, ny, now);
+  // Walking into a sentry is being caught, not a free pass through it.
+  if (event !== "exit-open"
+    && level.sentries.some((s) => s.x === level.player.x && s.y === level.player.y)) {
+    caughtBySentry(campaign, now);
+    return "caught";
+  }
+  return event;
 }
 
 function trackRouteProgress(level) {
-  const target = level.keysHeld < level.keys.length
-    ? level.keys[level.keysHeld] : level.exit;
-  const toTarget = (findPath(level.walls, level.player, target) || []).length;
-  const afterTarget = level.routeSuffix[level.keysHeld] || 0;
-  const done = Math.max(0, level.routeLength - toTarget - afterTarget);
+  // Remaining route from here: every unclaimed key (in any order the player
+  // chose) and then the exit, measured live so out-of-order keys still count.
+  const remainingKeys = level.keys.filter((k) => !k.taken);
+  const waypoints = [level.player, ...remainingKeys, level.exit];
+  let remaining = 0;
+  for (let i = 0; i + 1 < waypoints.length; i++) {
+    remaining += (findPath(level.walls, waypoints[i], waypoints[i + 1]) || []).length;
+  }
+  const done = Math.max(0, level.routeLength - remaining);
   level.bestRouteSeen = Math.max(level.bestRouteSeen, done);
 }
 
@@ -347,6 +368,19 @@ export function burnFlare(campaign, now) {
   return true;
 }
 
+export function caughtBySentry(campaign, now) {
+  const level = campaign.level;
+  level.player.x = level.start.x;
+  level.player.y = level.start.y;
+  level.player.renderX = level.start.x;
+  level.player.renderY = level.start.y;
+  level.walkQueue = [];
+  level.penaltySeconds += 5;
+  level.caughtFlashUntil = now + 0.6;
+  revealAround(level, level.start.x, level.start.y, 2);
+  say(level, "Caught by the sentry! Back to the entrance (+5s)", now);
+}
+
 export function moveSentries(campaign, dt, now) {
   const level = campaign.level;
   let event = null;
@@ -366,15 +400,7 @@ export function moveSentries(campaign, dt, now) {
       sentry.y = next.y;
     }
     if (sentry.x === level.player.x && sentry.y === level.player.y) {
-      level.player.x = level.start.x;
-      level.player.y = level.start.y;
-      level.player.renderX = level.start.x;
-      level.player.renderY = level.start.y;
-      level.walkQueue = [];
-      level.penaltySeconds += 5;
-      level.caughtFlashUntil = now + 0.6;
-      revealAround(level, level.start.x, level.start.y, 2);
-      say(level, "Caught by the sentry! Back to the entrance (+5s)", now);
+      caughtBySentry(campaign, now);
       event = "caught";
     }
   }
@@ -410,7 +436,10 @@ export function finishLevel(campaign) {
     gems: level.gemsHeld,
     score,
   });
-  campaign.phase = campaign.levelIndex >= LEVELS.length - 1
+  // The campaign is done only when all five depths are finished, however
+  // the player reached them; jumping to depth 5 alone is practice.
+  const finishedNames = new Set(campaign.finishedLevels.map((row) => row.name));
+  campaign.phase = finishedNames.size >= LEVELS.length
     ? "campaign-done" : "level-done";
   return score;
 }
