@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Labyrinth — Map the Dark, Beat the Clock</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">✦</div>
+    <div>
+      <h1>Lantern Labyrinth</h1>
+      <p>Map the dark · find the key · beat the clock</p>
+    </div>
+  </div>
+  <div id="hud" aria-label="Run statistics">
+    <div class="stat"><span>Level</span><strong id="hud-level">1 / 5</strong></div>
+    <div class="stat hot"><span>Time</span><strong id="hud-time">0:00.0</strong></div>
+    <div class="stat"><span>Par</span><strong id="hud-par">0:45</strong></div>
+    <div class="stat"><span>Steps</span><strong id="hud-steps">0</strong></div>
+    <div class="stat warn"><span>Wrong turns</span><strong id="hud-wrong">0</strong></div>
+    <div class="stat gold"><span>Keys</span><strong id="hud-keys">0 / 1</strong></div>
+    <div class="stat gem"><span>Gems</span><strong id="hud-gems">0</strong></div>
+    <div class="stat"><span>Score</span><strong id="hud-score">0</strong></div>
+  </div>
+</header>
+
+<main id="stage">
+  <section id="board-wrap">
+    <canvas id="board" width="880" height="600" aria-label="Maze board"></canvas>
+    <div id="toast" role="status"></div>
+
+    <div id="overlay">
+      <div class="card">
+        <p class="eyebrow" id="overlay-eyebrow">A timed maze in five depths</p>
+        <h2 id="overlay-title">Lantern Labyrinth</h2>
+        <p id="overlay-body">Your lantern lights only the corridors near you, but every step
+          inks the map on the right. Fetch the brass key, reach the glowing exit,
+          and mind the dead ends — each wrong turn is counted.</p>
+        <div id="overlay-stats"></div>
+        <div class="how">
+          <div><kbd>W A S D</kbd><span>or arrow keys to walk</span></div>
+          <div><kbd>Click</kbd><span>a mapped corridor to walk there</span></div>
+          <div><kbd>Space</kbd><span>burn a flare, reveal the map</span></div>
+          <div><kbd>Shift</kbd><span>sprint &nbsp;·&nbsp; <kbd>R</kbd> restart &nbsp;·&nbsp; <kbd>P</kbd> pause</span></div>
+        </div>
+        <button id="overlay-button" type="button">Light the lantern ▸</button>
+        <div id="level-picker" aria-label="Choose a level"></div>
+      </div>
+    </div>
+  </section>
+
+  <aside id="side">
+    <section class="panel" id="map-panel">
+      <div class="panel-head">
+        <h3>Your map</h3>
+        <span id="map-percent">0% mapped</span>
+      </div>
+      <canvas id="minimap" width="300" height="205" aria-label="Map that fills as you explore"></canvas>
+      <p class="map-note">The map fills in as you explore. Gold is the key,
+        green is the exit, white is you.</p>
+      <div class="legend">
+        <span><i class="dot you"></i>You</span>
+        <span><i class="dot key"></i>Key</span>
+        <span><i class="dot exit"></i>Exit</span>
+        <span><i class="dot gem"></i>Gem</span>
+        <span><i class="dot trap"></i>Trap</span>
+        <span><i class="dot sentry"></i>Sentry</span>
+      </div>
+    </section>
+
+    <section class="panel" id="objective-panel">
+      <h3 id="objective-title">Objective</h3>
+      <p id="objective">Find the brass key, then reach the exit.</p>
+      <div class="meter-row">
+        <span>Lantern oil</span>
+        <div class="meter"><div id="oil-fill"></div></div>
+        <strong id="oil-count">3</strong>
+      </div>
+      <div class="meter-row">
+        <span>Route</span>
+        <div class="meter route"><div id="route-fill"></div></div>
+        <strong id="route-count">0%</strong>
+      </div>
+      <div class="buttons">
+        <button id="flare-button" type="button">✦ Flare <small>Space</small></button>
+        <button id="restart-button" type="button">↺ Restart <small>R</small></button>
+        <button id="pause-button" type="button">❚❚ Pause <small>P</small></button>
+        <button id="sound-button" type="button">♪ Sound <small>M</small></button>
+      </div>
+    </section>
+
+    <section class="panel" id="depths-panel">
+      <h3>Five depths</h3>
+      <ol id="depth-list"></ol>
+    </section>
+  </aside>
+</main>
+
+<footer>
+  <span>Wrong turns chalk a ✕ and cost score · traps add 3 seconds · a sentry sends you back to the entrance (+5s)</span>
+  <span id="seed-label"></span>
+</footer>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
